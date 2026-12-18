@@ -14,6 +14,7 @@
 
 import AppKit
 import IOKit.hid
+import IOKit.ps
 import ServiceManagement
 
 struct Reading {
@@ -310,6 +311,44 @@ func readVoltage(_ dongle: HIDDevice, _ model: VoltageModel) -> Device? {
     return Device(name: dongle.name, symbol: "headphones", reading: Reading(percent: percent, charging: reply[6] == 3))
 }
 
+// MARK: - Batteries widget
+
+// macOS's Batteries widget lists the system's accessory power sources (`pmset -g accps`),
+// and any process may add its own. These functions are exported by IOKit but missing from
+// its public headers; a source lives until it is released or its process exits.
+@_silgen_name("IOPSCreatePowerSource") private func IOPSCreatePowerSource(_ source: UnsafeMutablePointer<OpaquePointer?>) -> IOReturn
+@_silgen_name("IOPSSetPowerSourceDetails") private func IOPSSetPowerSourceDetails(_ source: OpaquePointer, _ details: CFDictionary) -> IOReturn
+@_silgen_name("IOPSReleasePowerSource") private func IOPSReleasePowerSource(_ source: OpaquePointer) -> IOReturn
+
+/// Ampli's devices in the Batteries widget, one power source per device name.
+final class BatteriesWidget {
+    private var sources: [String: OpaquePointer] = [:]
+
+    /// Shows exactly `devices`: a device no longer among them is removed from the widget.
+    func show(_ devices: [Device]) {
+        for (name, source) in sources where !devices.contains(where: { $0.name == name }) {
+            _ = IOPSReleasePowerSource(source)
+            sources[name] = nil
+        }
+        for device in devices {
+            if sources[device.name] == nil {
+                var source: OpaquePointer?
+                guard IOPSCreatePowerSource(&source) == kIOReturnSuccess, let source else { continue }
+                sources[device.name] = source
+            }
+            let details: [String: Any] = [
+                kIOPSNameKey: device.name, kIOPSTypeKey: "Accessory Source", kIOPSTransportTypeKey: kIOPSUSBTransportType,
+                kIOPSIsPresentKey: true, kIOPSCurrentCapacityKey: device.reading.percent, kIOPSMaxCapacityKey: 100,
+                kIOPSIsChargingKey: device.reading.charging,
+                kIOPSPowerSourceStateKey: device.reading.charging ? kIOPSACPowerValue : kIOPSBatteryPowerValue,
+                // The widget's icon: a keyboard, mouse or headphones; a plug for any other category or none.
+                "Accessory Category": ["keyboard": "Keyboard", "computermouse": "Mouse", "headphones": "Headset"][device.symbol] ?? "",
+            ]
+            _ = IOPSSetPowerSourceDetails(sources[device.name]!, details as CFDictionary)
+        }
+    }
+}
+
 // MARK: - Menu bar
 
 /// The menu-bar title: the device's SF Symbol, its charge in digits (no "%") and, while
@@ -404,10 +443,11 @@ final class SwitchRow: NSView {
 
     init(title: String, action: @escaping (Bool) -> Bool) {
         self.action = action
-        super.init(frame: NSRect(x: 0, y: 0, width: 200, height: 24))
         let label = NSTextField(labelWithString: title)
         label.font = .menuFont(ofSize: 0)
         label.sizeToFit()
+        // Wide enough for the title, a gap and the switch; the menu widens the row further to fit.
+        super.init(frame: NSRect(x: 0, y: 0, width: max(200, 14 + label.frame.width + 16 + 43), height: 24))
         label.frame.origin = NSPoint(x: 14, y: (24 - label.frame.height) / 2)
         addSubview(label)
         autoresizingMask = .width
@@ -456,6 +496,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         try? on ? service.register() : service.unregister()
         return service.status == .enabled
     }
+    private let widget = BatteriesWidget()
+    /// The devices the widget gets: those not on Bluetooth, which macOS lists there itself.
+    private var widgetDevices: [Device] = []
+    /// Off by default, like Launch at Login; remembered between launches.
+    private lazy var widgetRow = SwitchRow(title: "Show in Batteries Widget") { [weak self] on in
+        UserDefaults.standard.set(on, forKey: "showInBatteriesWidget")
+        self?.widget.show(on ? self?.widgetDevices ?? [] : [])
+        return on
+    }
     private var updatedAt: Date?
     private var refreshing = false
 
@@ -472,6 +521,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         loginItem.target = self
         loginItem.view = loginRow
         menu.addItem(loginItem)
+        let widgetItem = NSMenuItem(title: "", action: #selector(ignore), keyEquivalent: "")
+        widgetItem.target = self
+        widgetItem.view = widgetRow
+        widgetRow.isOn = UserDefaults.standard.bool(forKey: "showInBatteriesWidget")
+        menu.addItem(widgetItem)
         menu.addItem(.separator())
         let about = NSMenuItem(title: "About Ampli", action: #selector(showAbout), keyEquivalent: "")
         about.target = self
@@ -520,10 +574,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // HID reads block for up to a second each while their run loop spins: keep them off
         // the main thread.
         Thread.detachNewThread {
-            let devices = readBluetooth() + readReceivers() + readHeadsets()
+            let bluetooth = readBluetooth(), others = readReceivers() + readHeadsets()
             DispatchQueue.main.async {
                 self.refreshing = false
-                self.show(devices)
+                self.show(bluetooth + others)
+                self.widgetDevices = others
+                if self.widgetRow.isOn { self.widget.show(others) }
             }
         }
     }

@@ -48,6 +48,9 @@ device, with a bolt while it charges. The menu lists:
 - **Refresh**, which reads the devices again without closing the menu, and how long ago
   the last reading was taken;
 - **Launch at Login**, off until you turn it on;
+- **Show in Batteries Widget**, off until you turn it on: adds the devices on a receiver
+  and the headsets to macOS's Batteries widget (Bluetooth devices are there already),
+  with the charge of the last reading; they leave the widget when Ampli quits;
 - **About Ampli** and **Quit**.
 
 ## Supported devices

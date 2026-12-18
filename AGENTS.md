@@ -89,6 +89,21 @@ Non-obvious facts, verified on the real devices:
 - HID reads spin the run loop of the thread that calls them, so `refresh()` runs them on a
   detached thread.
 
+## Batteries widget
+
+macOS's Batteries widget lists the system's accessory power sources (`pmset -g accps`):
+Bluetooth devices whose charge macOS reads itself appear there without Ampli. Any process
+can add its own with `IOPSCreatePowerSource` / `IOPSSetPowerSourceDetails` /
+`IOPSReleasePowerSource`: exported by IOKit but not in its public headers (declared in
+`main.swift` with `@_silgen_name`), needing no entitlement or permission. A source stays
+until it is released or its process exits. Ampli's sources are typed `"Accessory Source"`.
+The widget's icon comes from `"Accessory Category"`: `Keyboard`, `Mouse` and `Headset`
+draw a keyboard, a mouse and headphones; `Headphones`, any other value or none draw a plug.
+(A Bluetooth keyboard that macOS lists itself is drawn with a mouse.)
+Ampli adds only the devices it reads on a receiver or a headset dongle, so a Bluetooth
+device is not listed twice, and updates them on each refresh (every 5 minutes, or when the
+menu opens). The switch is stored in `UserDefaults` (`showInBatteriesWidget`).
+
 ## Menu quirks (AppKit)
 
 - Menu items are only added (a device row when a device is first seen) and retitled, never
