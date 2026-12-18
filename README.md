@@ -101,6 +101,20 @@ mouse input, which is why no permission prompt appears. That is also why Bluetoo
 devices are read through macOS: their HID++ interface is part of the keyboard or mouse
 device and would need the Input Monitoring permission.
 
+## Project structure
+
+```
+Sources/Ampli/main.swift      the whole app: device discovery, reading, menu
+Package.swift                 SwiftPM package (no Xcode project)
+Info.plist, Ampli.icns        app bundle metadata and icon
+build.sh                      universal release build, assembled as .build/Ampli.app
+install.sh                    build.sh, then install to /Applications and launch
+make-icon.sh                  redraws Ampli.icns
+docs/                         icon and menu screenshot shown in this README
+.github/workflows/build.yml   CI build; a pushed v* tag publishes a release with the zipped app
+AGENTS.md                     rules the code depends on, for coding agents and contributors
+```
+
 ## License
 
 MIT. Ampli is not affiliated with or endorsed by Logitech; Logitech product names are

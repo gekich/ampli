@@ -112,6 +112,7 @@ Non-obvious facts, verified on the real devices:
   at Login registration by it, so changing it turns Launch at Login off for every user.
 - The GitHub URL `github.com/gekich/ampli` is in the About panel (`showAbout`) and the
   README badges.
+- A new, removed or renamed file goes into the "Project structure" list in `README.md`.
 - A supported headset added to `centurionHeadsets` or `voltageHeadsets` also goes into the
   "Supported devices" table in `README.md`.
 
