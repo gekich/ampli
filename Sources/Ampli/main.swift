@@ -299,10 +299,14 @@ func readVoltage(_ dongle: HIDDevice, _ model: VoltageModel) -> Device? {
     let millivolts = Int(reply[4]) << 8 | Int(reply[5])
     // Below the curve: not a real reading.
     guard let empty = model.curve.last, millivolts >= empty.millivolts else { return nil }
-    // Linear between the two points of the curve around the reading.
-    let percent = zip(model.curve, model.curve.dropFirst()).first { millivolts >= $1.millivolts }.map { high, low in
-        min(100, low.percent + (high.percent - low.percent) * (millivolts - low.millivolts) / (high.millivolts - low.millivolts))
-    } ?? 0
+    // Linear between the two points of the curve around the reading. A plain loop: the
+    // same computation as one zip/first/map chain took Xcode 26.6's type checker too long.
+    var percent = 0
+    for (high, low) in zip(model.curve, model.curve.dropFirst()) where millivolts >= low.millivolts {
+        let span = high.millivolts - low.millivolts
+        percent = min(100, low.percent + (high.percent - low.percent) * (millivolts - low.millivolts) / span)
+        break
+    }
     return Device(name: dongle.name, symbol: "headphones", reading: Reading(percent: percent, charging: reply[6] == 3))
 }
 
