@@ -13,7 +13,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot.png" width="274" alt="Ampli menu: a keyboard, a mouse and a headset with their charge, Refresh, Launch at Login, About and Quit">
+  <img src="docs/screenshot.png" width="273" alt="Ampli menu: a keyboard, a mouse and a headset with their charge, Refresh, Launch at Login, Show in Batteries Widget, About and Quit">
+  <img src="docs/widget.png" width="222" alt="macOS Batteries widget listing the Mac, the headset and the mouse from Ampli, and the Bluetooth keyboard">
 </p>
 
 A lightweight macOS menu-bar app that shows the battery charge of your Logitech mice,
@@ -113,7 +114,7 @@ Info.plist, Ampli.icns        app bundle metadata and icon
 build.sh                      universal release build, assembled as .build/Ampli.app
 install.sh                    build.sh, then install to /Applications and launch
 make-icon.sh                  redraws Ampli.icns
-docs/                         icon and menu screenshot shown in this README
+docs/                         icon, menu and Batteries widget screenshots shown in this README
 .github/workflows/build.yml   CI build; a pushed v* tag publishes a release with the zipped app
 AGENTS.md                     rules the code depends on, for coding agents and contributors
 ```
